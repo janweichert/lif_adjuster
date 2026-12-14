@@ -9,7 +9,7 @@ import json
 import logging
 
 import lif_core
-
+import lif_checks
 
 log_area = document["log"]
 
@@ -138,7 +138,7 @@ def run(text, source_name):
             state["aborted"] = True
             return
 
-        problems = lif_core.validate_lif(state["data"])
+        problems = lif_checks.check_lif_structure(state["data"])
         if problems:
             for problem in problems:
                 logger.error("Invalid LIF: %s", problem)
@@ -204,6 +204,23 @@ def import_log_line(level, message):
     import_log <= line
 
 
+# Log one check: an OK line if it passed, else the failure, its details (all if cap is None) and a hint.
+# Returns False only when a failed check is an error.
+def report_check(ok_text, fail_text, level, details, hint=None, cap=None):
+    if not details:
+        import_log_line("ok", ok_text)
+        return True
+    import_log_line(level, fail_text.format(len(details)))
+    shown = details if cap is None else details[:cap]
+    for detail in shown:
+        import_log_line(level, detail)
+    if len(shown) < len(details):
+        import_log_line(level, "(+{} more)".format(len(details) - len(shown)))
+    if hint:
+        import_log_line(level, hint)
+    return level != "error"
+
+
 # Parse and validate the chosen file, reporting the outcome in the import log.
 # Returns True if the file can be adjusted (no errors).
 def report_import(text, filename):
@@ -212,7 +229,7 @@ def report_import(text, filename):
     except Exception as exc:
         import_log_line("error", "Could not parse JSON: {}".format(exc))
         return False
-    problems = lif_core.validate_lif(data)
+    problems = lif_checks.check_lif_structure(data)
     if problems:
         for problem in problems:
             import_log_line("error", "Invalid LIF: " + problem)
@@ -227,6 +244,7 @@ def report_import(text, filename):
         next(iter(shortened_map_ids)) if len(shortened_map_ids) == 1 else ""
     )
     import_log_line("info", "Successfully imported " + filename)
+    import_log_line("ok", "File structure: layouts[0] has nodes, edges and stations")
     layout_version = layout.get("layoutVersion")
     import_log_line("info", "layoutVersion: {}".format(layout_version))
     if isinstance(layout_version, str) and layout_version.startswith("0.0."):
@@ -244,21 +262,32 @@ def report_import(text, filename):
         import_log_line("info", "vehicleType {}: nodes {}/{}, edges {}/{}, stations {}/{}".format(
             type_id, node_have, node_total, edge_have, edge_total, station_have, station_total))
 
-    unmapped = lif_core.find_unmapped_stations(layout)
-    if unmapped:
-        listed = ", ".join(unmapped[:max_listed])
-        extra = " (+{} more)".format(len(unmapped) - max_listed) if len(unmapped) > max_listed else ""
-        import_log_line("warning", "{} stations not mapped to existing nodes: {}{}".format(
-            len(unmapped), listed, extra))
+    unmapped = lif_checks.check_unmapped_stations(layout)
+    report_check("All stations are mapped to existing nodes",
+                 "Stations not mapped to existing nodes: {}", "warning", unmapped, cap=max_listed)
 
-    empty_props = lif_core.find_empty_vehicle_type_properties(data)
-    for message in empty_props:
-        import_log_line("error", message)
-    if empty_props:
-        import_log_line("error", "Define the vehicle types for these nodes/edges in the Designer and re-export the LIF.")
-    else:
-        import_log_line("info", "Every node and edge has at least one vehicleType property.")
-    return not empty_props
+    on_edge = ["Node '{}' has no edges but lies on edge '{}'.".format(node_name, edge_name)
+               for node_name, edge_name in lif_checks.check_nodes_on_unconnected_edges(layout)]
+    on_edge_ok = report_check(
+        "No node without edges lies on a straight edge", "Nodes without edges lying on an edge: {}",
+        "error", on_edge,
+        "Split these edges at the nodes in the Designer so the nodes connect to them, then re-export the LIF.",
+        cap=max_listed)
+
+    empty_props = lif_checks.check_empty_vehicle_type_properties(data)
+    empty_ok = report_check(
+        "Every node and edge has at least one vehicleType property",
+        "Nodes/edges without vehicleType properties: {}", "error", empty_props,
+        "Define the vehicle types for these nodes/edges in the Designer and re-export the LIF.")
+
+    duplicates = ["Edge '{}' exists {}x between ({}, {}) and ({}, {}).".format(name, count, *start, *end)
+                  for name, count, start, end in lif_checks.check_duplicate_edge_names(layout)]
+    duplicates_ok = report_check(
+        "No duplicate edgeNames at the same coordinates", "Duplicate edgeNames at the same coordinates: {}",
+        "error", duplicates,
+        "Remove or rename the duplicate edges in the Designer and re-export the LIF.",
+        cap=max_listed)
+    return on_edge_ok and empty_ok and duplicates_ok
 
 
 def on_file_change(evt):

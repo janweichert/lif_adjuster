@@ -7,26 +7,11 @@ file and triggering the download) lives in ``app.py``.
 import logging
 from collections import defaultdict
 
-__version__ = "1.5.0"
+from lif_checks import check_empty_vehicle_type_properties
+
+__version__ = "1.5.2"
 
 logger = logging.getLogger("LIFadjuster")
-
-
-# Return a list of structural problems in the LIF (empty if valid).
-def validate_lif(lif):
-    if not isinstance(lif, dict):
-        return ["LIF root must be a JSON object with a non-empty 'layouts' array; layouts[0] must contain 'nodes', 'edges', and 'stations' arrays."]
-    layouts = lif.get("layouts")
-    if not isinstance(layouts, list) or not layouts:
-        return ["LIF must contain a non-empty 'layouts' array with 'nodes', 'edges', and 'stations' arrays in layouts[0]."]
-    layout = layouts[0]
-    if not isinstance(layout, dict):
-        return ["'layouts[0]' must be an object containing 'nodes', 'edges', and 'stations' arrays."]
-    return [
-        "Required field 'layouts[0].{}' must be an array.".format(key)
-        for key in ("nodes", "edges", "stations")
-        if not isinstance(layout.get(key), list)
-    ]
 
 
 # Return the set of vehicleTypeIds used by the layout's nodes and edges.
@@ -44,7 +29,7 @@ def collect_vehicle_type_ids(layout):
 # Return {vehicleTypeId: {"node"|"edge"|"station": (total, have, missing_names)}}.
 # total counts every item; missing_names lists those that lack the type.
 # Nodes/edges with empty properties and unmapped stations are not listed:
-# find_empty_vehicle_type_properties / find_unmapped_stations report them.
+# check_empty_vehicle_type_properties / check_unmapped_stations report them.
 # A station has a type when all its interaction nodes define it.
 def vehicle_type_usage(layout):
     usage = {type_id: {} for type_id in collect_vehicle_type_ids(layout)}
@@ -71,17 +56,6 @@ def vehicle_type_usage(layout):
                    if any(type_id not in node_types[i] for i in s["interactionNodeIds"])]
         usage[type_id]["station"] = (len(stations), len(mapped) - len(missing), missing)
     return usage
-
-
-# Return the names of stations with no interaction nodes or any that don't exist in nodes[].
-def find_unmapped_stations(layout):
-    node_ids = {node.get("nodeId") for node in layout["nodes"]}
-    return [
-        str(station.get("stationName") or station.get("stationId"))
-        for station in layout["stations"]
-        if not station.get("interactionNodeIds")
-        or any(node_id not in node_ids for node_id in station["interactionNodeIds"])
-    ]
 
 
 # Return the word in singular or plural form based on count.
@@ -425,21 +399,9 @@ def getNodeById(lif, nodeId):
     logger.warning("Node not found: %s", nodeId)
 
 
-# Return a message for each edge/node missing vehicleType properties.
-def find_empty_vehicle_type_properties(lif):
-    messages = []
-    for edge in lif["layouts"][0]["edges"]:
-        if not edge.get("vehicleTypeEdgeProperties"):
-            messages.append("Empty vehicleTypeEdgeProperties: {}".format(edge.get("edgeName")))
-    for node in lif["layouts"][0]["nodes"]:
-        if not node.get("vehicleTypeNodeProperties"):
-            messages.append("Empty vehicleTypeNodeProperties: {}".format(node.get("nodeName")))
-    return messages
-
-
 # Report any edges or nodes missing vehicleType properties.
 def checkEmptyVehicleTypeProperties(lif):
-    messages = find_empty_vehicle_type_properties(lif)
+    messages = check_empty_vehicle_type_properties(lif)
     for message in messages:
         logger.warning("%s", message)
 

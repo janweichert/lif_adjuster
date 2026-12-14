@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "version": "1.5.2",
+      "items": [
+        "Import reports edges that share an edgeName and run between the same coordinates as an error; rack edges (edgeName containing \"rack-\" and an end node with stationType Rack-Height or Rack-Floor) are exempt; the adjustment is blocked until the LIF is fixed."
+      ]
+    },
+    {
+      "version": "1.5.1",
+      "items": [
+        "Import reports nodes without any edge that lie on a straight edge as an error; the adjustment is blocked until the LIF is fixed. Rack nodes that already have edges are not flagged.",
+        "Import log lists every check with an OK, WARN or ERROR line."
+      ]
+    },
+    {
       "version": "1.5.0",
       "items": [
         "Convert mapIds and layoutVersion to whole-number strings (1.83.639312993269549977 → 183); warn on current 0.0 layouts; override node mapIds in CUSTOM.",
