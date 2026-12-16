@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "version": "1.5.3",
+      "items": [
+        "Rack edges in the duplicate edge check are now recognised only by an end node with stationType Rack-Height or Rack-Floor, regardless of the edgeName.",
+        "Import log shows the number of findings of each failed check as \"(count: N)\"."
+      ]
+    },
+    {
       "version": "1.5.2",
       "items": [
         "Import reports edges that share an edgeName and run between the same coordinates as an error; rack edges (edgeName containing \"rack-\" and an end node with stationType Rack-Height or Rack-Floor) are exempt; the adjustment is blocked until the LIF is fixed."

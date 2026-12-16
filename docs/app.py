@@ -264,12 +264,12 @@ def report_import(text, filename):
 
     unmapped = lif_checks.check_unmapped_stations(layout)
     report_check("All stations are mapped to existing nodes",
-                 "Stations not mapped to existing nodes: {}", "warning", unmapped, cap=max_listed)
+                 "Stations not mapped to existing nodes (count: {})", "warning", unmapped, cap=max_listed)
 
     on_edge = ["Node '{}' has no edges but lies on edge '{}'.".format(node_name, edge_name)
                for node_name, edge_name in lif_checks.check_nodes_on_unconnected_edges(layout)]
     on_edge_ok = report_check(
-        "No node without edges lies on a straight edge", "Nodes without edges lying on an edge: {}",
+        "No node without edges lies on a straight edge", "Nodes without edges lying on an edge (count: {})",
         "error", on_edge,
         "Split these edges at the nodes in the Designer so the nodes connect to them, then re-export the LIF.",
         cap=max_listed)
@@ -277,13 +277,13 @@ def report_import(text, filename):
     empty_props = lif_checks.check_empty_vehicle_type_properties(data)
     empty_ok = report_check(
         "Every node and edge has at least one vehicleType property",
-        "Nodes/edges without vehicleType properties: {}", "error", empty_props,
+        "Nodes/edges without vehicleType properties (count: {})", "error", empty_props,
         "Define the vehicle types for these nodes/edges in the Designer and re-export the LIF.")
 
     duplicates = ["Edge '{}' exists {}x between ({}, {}) and ({}, {}).".format(name, count, *start, *end)
                   for name, count, start, end in lif_checks.check_duplicate_edge_names(layout)]
     duplicates_ok = report_check(
-        "No duplicate edgeNames at the same coordinates", "Duplicate edgeNames at the same coordinates: {}",
+        "No duplicate edgeNames at the same coordinates", "Duplicate edgeNames at the same coordinates (count: {})",
         "error", duplicates,
         "Remove or rename the duplicate edges in the Designer and re-export the LIF.",
         cap=max_listed)

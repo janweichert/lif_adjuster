@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from lif_checks import check_empty_vehicle_type_properties
 
-__version__ = "1.5.2"
+__version__ = "1.5.3"
 
 logger = logging.getLogger("LIFadjuster")
 

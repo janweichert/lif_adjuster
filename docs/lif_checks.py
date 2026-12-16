@@ -13,9 +13,8 @@ ON_EDGE_TOLERANCE = 0.01
 # Decimals used to compare coordinates when looking for duplicate edges.
 COORDINATE_DECIMALS = 3
 
-# Edges of stacked racks legitimately repeat name and coordinates. They are recognised by this name part
-# plus a node action with a stationType parameter in RACK_STATION_TYPES at one of their ends.
-RACK_EDGE_MARKER = "rack-"
+# Edges of stacked racks legitimately repeat name and coordinates. They are recognised by a node action
+# with a stationType parameter in RACK_STATION_TYPES at one of their ends, whatever the edge is named.
 RACK_STATION_TYPES = ("Rack-Height", "Rack-Floor")
 
 
@@ -134,8 +133,7 @@ def check_duplicate_edge_names(layout):
         start, end = positions.get(edge.get("startNodeId")), positions.get(edge.get("endNodeId"))
         if name is None or not start or not end:
             continue
-        if RACK_EDGE_MARKER in str(name) and any(
-                _is_rack_node(nodes[edge[key]]) for key in ("startNodeId", "endNodeId")):
+        if any(_is_rack_node(nodes[edge[key]]) for key in ("startNodeId", "endNodeId") if edge.get(key) in nodes):
             continue
         key = (name,
                tuple(round(v, COORDINATE_DECIMALS) for v in start),
