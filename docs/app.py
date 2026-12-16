@@ -51,6 +51,7 @@ def parse_keys(raw):
 
 def build_options():
     opts = Options()
+    opts.force = document["force_transform"].checked
     opts.fix_control_points_order = document["fix_control_points_order"].checked
     opts.replace_node_names_by_station_names = document["replace_node_names_by_station_names"].checked
     opts.write_node_name_to_description = document["write_node_name_to_description"].checked
@@ -222,18 +223,18 @@ def report_check(ok_text, fail_text, level, details, hint=None, cap=None):
 
 
 # Parse and validate the chosen file, reporting the outcome in the import log.
-# Returns True if the file can be adjusted (no errors).
+# Returns (usable, ok): usable = parsed with valid structure, ok = usable and no check errors.
 def report_import(text, filename):
     try:
         data = json.loads(text)
     except Exception as exc:
         import_log_line("error", "Could not parse JSON: {}".format(exc))
-        return False
+        return False, False
     problems = lif_checks.check_lif_structure(data)
     if problems:
         for problem in problems:
             import_log_line("error", "Invalid LIF: " + problem)
-        return False
+        return False, False
     layout = data["layouts"][0]
     shortened_map_ids = {
         lif_core.shortenMapId(node["mapId"])
@@ -287,17 +288,37 @@ def report_import(text, filename):
         "error", duplicates,
         "Remove or rename the duplicate edges in the Designer and re-export the LIF.",
         cap=max_listed)
-    return on_edge_ok and empty_ok and duplicates_ok
+    return True, on_edge_ok and empty_ok and duplicates_ok
+
+
+import_state = {"usable": False, "ok": False}
+
+
+# Profile selection needs an error-free import, or a usable one with "force" ticked.
+def update_profile_lock():
+    force_box = document["force-box"]
+    if import_state["usable"] and not import_state["ok"]:
+        force_box.removeAttribute("hidden")
+    else:
+        force_box.setAttribute("hidden", "")
+        document["force_transform"].checked = False
+    allowed = import_state["ok"] or (import_state["usable"] and document["force_transform"].checked)
+    document["profile-select"].disabled = not allowed
+
+
+def on_force_change(evt):
+    update_profile_lock()
 
 
 def on_file_change(evt):
+    import_state["usable"] = import_state["ok"] = False
     files = document["lif-file"].files
     document["file-name"].text = files[0].name if files.length else "No file selected"
     document["map_id_value"].value = ""
 
     # Profile stays locked until the new file has been imported without errors.
     select = document["profile-select"]
-    select.disabled = True
+    update_profile_lock()
     select.value = "__none__"
     update_process_enabled()
 
@@ -310,7 +331,8 @@ def on_file_change(evt):
     reader = window.FileReader.new()
 
     def on_loaded(e):
-        select.disabled = not report_import(reader.result, file.name)
+        import_state["usable"], import_state["ok"] = report_import(reader.result, file.name)
+        update_profile_lock()
 
     reader.onload = on_loaded
     reader.readAsText(file)
@@ -428,6 +450,7 @@ document["profile-select"].bind("change", on_profile_change)
 document["changelog-btn"].bind("click", on_changelog_open)
 document["changelog-close"].bind("click", lambda evt: changelog_dialog.close())
 document["lif-file"].bind("change", on_file_change)
+document["force_transform"].bind("change", on_force_change)
 document["process-btn"].bind("click", on_process)
 document["profile-select"].disabled = True
 update_process_enabled()

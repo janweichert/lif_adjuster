@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from lif_checks import check_empty_vehicle_type_properties
 
-__version__ = "1.5.3"
+__version__ = "1.5.4"
 
 logger = logging.getLogger("LIFadjuster")
 
@@ -452,9 +452,11 @@ def count_enabled_steps(options):
 def iter_transformations(output_data, options):
     # Always report missing vehicleType properties.
     if not checkEmptyVehicleTypeProperties(output_data):
-        logger.error("Aborting: some nodes/edges are missing vehicleType properties.")
-        yield ABORT
-        return
+        if not getattr(options, "force", False):
+            logger.error("Aborting: some nodes/edges are missing vehicleType properties.")
+            yield ABORT
+            return
+        logger.warning("Forced: continuing despite missing vehicleType properties.")
 
     layout = output_data["layouts"][0]
     total_nodes = len(layout.get("nodes", []))

@@ -1,6 +1,12 @@
 {
   "entries": [
     {
+      "version": "1.5.4",
+      "items": [
+        "New \"Import errors\" box above the project profile, shown only when the import checks report errors: tick \"Transform anyway\" to select a profile and adjust the LIF despite them (missing vehicleType properties only log a warning). Files that cannot be parsed or have an invalid structure remain blocked."
+      ]
+    },
+    {
       "version": "1.5.3",
       "items": [
         "Rack edges in the duplicate edge check are now recognised only by an end node with stationType Rack-Height or Rack-Floor, regardless of the edgeName.",
